@@ -54,10 +54,74 @@ function toast(msg, action) {
   if (!action) toast.timer = setTimeout(hide, 2500);
 }
 
+/* ---------- Home pieces (FR-03) ---------- */
+const STATUS_MSG = {
+  ok: 'Chill ka lang, on track! ✅',
+  warning: 'Hinay-hinay, 80% used ⚠️',
+  over: 'Over budget na 😬',
+};
+
+function heroCard(s) {
+  return `
+    <section class="card hero status-${s.status}">
+      <p class="muted">Remaining ${state.budget.period} baon</p>
+      <p class="big">${calc.peso(s.remaining)}</p>
+      <div class="bar" role="progressbar" aria-valuemin="0"
+           aria-valuemax="100" aria-valuenow="${s.percentUsed}">
+        <i style="width:${s.percentUsed}%"></i>
+      </div>
+      <p class="muted">${STATUS_MSG[s.status]}</p>
+    </section>`;
+}
+
+function statsRow(s) {
+  const stat = (label, value) => `
+    <div class="card stat">
+      <span class="muted">${label}</span>
+      <b>${value}</b>
+    </div>`;
+
+  return `<section class="stats">
+    ${stat('Safe to spend / day', calc.peso(s.safePerDay))}
+    ${stat('Days left', s.daysLeft)}
+    ${stat('Spent', calc.peso(s.spent))}
+  </section>`;
+}
+
+const pct = (part, whole) =>
+  Math.round((part / Math.max(whole, 1)) * 100);
+
+function categoryCard(s) {
+  const row = (c) => `
+    <li>
+      <div class="item">
+        <span class="emoji" aria-hidden="true">${c.emoji}</span>
+        <span class="grow">${c.label}</span>
+        <span class="amt">${calc.peso(c.total)}</span>
+      </div>
+      <div class="catbar">
+        <i style="width:${pct(c.total, s.spent)}%"></i>
+      </div>
+    </li>`;
+
+  const body = s.byCategory.length
+    ? `<ul class="list">${s.byCategory.map(row).join('')}</ul>`
+    : '<p class="muted">No expenses yet. Tap + to log one.</p>';
+
+  return `<section class="card">
+    <h2>Where did my baon go?</h2>
+    ${body}
+  </section>`;
+}
+
 /* ---------- views ---------- */
 function renderHome() {
-  view.innerHTML = `<section class="card"><h2>Home</h2>
-    <p class="muted">Your remaining baon will show here.</p></section>`;
+  const s = calc.summarize(state.budget, state.expenses);
+
+  view.innerHTML =
+    heroCard(s) +
+    statsRow(s) +
+    categoryCard(s);
 }
 
 function renderAdd() {
@@ -103,7 +167,6 @@ function renderAdd() {
   document.getElementById('addForm').onsubmit = saveExpense;
 }
 
-/* ---------- save expense (FR-02) ---------- */
 async function saveExpense(ev) {
   ev.preventDefault();
 
@@ -121,9 +184,7 @@ async function saveExpense(ev) {
   });
 
   await loadState();
-
   toast('Saved! 💸');
-
   location.hash = '#/home';
 }
 
@@ -144,16 +205,19 @@ function renderSettings() {
       <form id="budgetForm">
         <label>Allowance amount (₱)
           <input name="amount" type="number" min="1" step="0.01"
-                 value="${b.amount}" required></label>
+                 value="${b.amount}" required>
+        </label>
 
         <label>Every
           <select name="period">
             ${['daily', 'weekly', 'monthly'].map(opt).join('')}
-          </select></label>
+          </select>
+        </label>
 
         <label>Starting
           <input name="startDate" type="date"
-                 value="${b.startDate}" required></label>
+                 value="${b.startDate}" required>
+        </label>
 
         <button class="btn lime">Save budget</button>
       </form>
